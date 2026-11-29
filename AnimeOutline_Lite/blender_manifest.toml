@@ -1,0 +1,18 @@
+schema_version = "1.0.0"
+
+id = "anime_outline_lite"
+version = "2.0.0"
+name = "Anime Outline (Lite)"
+tagline = "Effortless real-time outline method (Inverted Hull)"
+maintainer = "Andy Hellgrim <andyhellgrim@outlook.com>"
+type = "add-on"
+
+website = "https://x.com/andyhellgrim"
+
+tags = ["Modeling", "Geometry Nodes"]
+
+blender_version_min = "3.6.23"
+
+license = ["SPDX:GPL-3.0-or-later", "SPDX:CC0-1.0",]
+
+platforms = ["windows-x64", "windows-arm64", "macos-x64", "macos-arm64", "linux-x64"]
