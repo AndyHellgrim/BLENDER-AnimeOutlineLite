@@ -15,4 +15,6 @@ blender_version_min = "3.6.23"
 
 license = ["SPDX:GPL-3.0-or-later", "SPDX:CC0-1.0",]
 
+support = "https://github.com/AndyLobjois/BLENDER-AnimeOutlineLite/issues"
+
 platforms = ["windows-x64", "windows-arm64", "macos-x64", "macos-arm64", "linux-x64"]

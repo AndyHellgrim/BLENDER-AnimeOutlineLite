@@ -12,7 +12,7 @@
 # You should have received a copy of the GNU General Public License along with this program; if not, see https://www.gnu.org/licenses.
 
 import bpy, bmesh
-from . import langs
+from . import langs, misc
 
 class AnimeOutlineData(bpy.types.PropertyGroup):
 	bl_idname = "ANIMEOUTLINE_PG_data"
@@ -199,6 +199,9 @@ class Apply(bpy.types.Operator):
 
 				# Set State
 				parent.data.animeoutline.state = "APPLIED"
+		
+		# Total
+		misc.CheckTotal()
 
 		return {'FINISHED'}
 
@@ -237,137 +240,18 @@ class Restore(bpy.types.Operator):
 		return {'FINISHED'}
 
 # REGISTER ------------------------------------------------------------------
+classes = [Apply, Restore, AnimeOutlineData]
+
 def register():
-	bpy.utils.register_class(Apply)
-	bpy.utils.register_class(Restore)
-	bpy.utils.register_class(AnimeOutlineData)
+	for cls in classes:
+		bpy.utils.register_class(cls)
 
 	# Properties
 	bpy.types.Object.animeoutline = bpy.props.CollectionProperty(name="Anime Outline (Applied)", type=AnimeOutlineData)
 
 def unregister():
-	bpy.utils.unregister_class(Apply)
-	bpy.utils.unregister_class(Restore)
-	bpy.utils.unregister_class(AnimeOutlineData)
+	for cls in classes:
+		bpy.utils.unregister_class(cls)
 
 	# Properties
 	del bpy.types.Object.animeoutline
-
-
-
-
-
-# save_active = None
-# save_selection = []
-# obj_list = []
-
-# def Setup(obj):
-# 	# Save Selection
-# 	global save_active, save_selection
-# 	save_active = bpy.context.active_object
-# 	save_selection = bpy.context.selected_objects
-
-# 	# Disable Instance
-# 	for mod in obj.modifiers:
-# 		if mod.type == 'NODES':
-# 			if mod.node_group == bpy.data.node_groups['Anime Outline']:
-# 				mod["Socket_94"] = False
-
-# 	# Set All Shapekeys to Zero
-# 	for key in obj.data.shape_keys.key_blocks:
-# 		key.lock_shape = False
-# 		key.mute = False
-# 		key.value = 0
-
-# def Copy(obj):
-# 	global obj_list
-# 	obj_list = [obj]
-# 	obj_base = bpy.data.objects[obj.name]
-# 	blocks = obj.data.shape_keys.key_blocks
-
-# 	# Populate List
-# 	for i in range(1, len(blocks)):
-# 		# Copy
-# 		copy = obj_base.copy()
-# 		copy.data = copy.data.copy()
-# 		bpy.context.collection.objects.link(copy)
-
-# 		# Edits
-# 		copy.name = blocks[i].name
-# 		copy.data.shape_keys.key_blocks[i].value = 1
-
-# 		# Apply Shapekey
-# 		bpy.context.view_layer.objects.active = copy
-# 		bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
-
-# 		# Apply Modifier(s)
-# 		for mod in obj.modifiers:
-# 			if mod.type == 'NODES':
-# 				if mod.node_group == bpy.data.node_groups['Anime Outline']:
-# 					bpy.ops.object.modifier_apply(modifier=mod.name)
-
-# 		# List
-# 		obj_list.append(copy)
-
-# 	# Apply First Original Object
-# 	bpy.context.view_layer.objects.active = obj_list[0]
-# 	bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
-# 	# Apply First Original Object Modifier(s)
-# 	for mod in obj.modifiers:
-# 		if mod.type == 'NODES':
-# 			if mod.node_group == bpy.data.node_groups['Anime Outline']:
-# 				bpy.ops.object.modifier_apply(modifier=mod.name)
-			
-# def Merge():
-# 	for i in range(1, len(obj_list)):
-# 		# Deselect All
-# 		bpy.ops.object.select_all(action='DESELECT')
-
-# 		# Make Selection and Join for New Shapekeys
-# 		bpy.context.view_layer.objects.active = obj_list[0]
-# 		obj_list[0].select_set(True)
-
-# 		# Merge
-# 		obj_list[i].select_set(True)
-# 		bpy.ops.object.join_shapes()
-
-# def Clean():
-# 	# Remove All Temporary Objects
-# 	for a in range(1, len(obj_list)):
-# 		bpy.data.objects.remove(obj_list[a])
-	
-# 	# Set Back Selection
-# 	for b in bpy.data.objects:
-# 		b.select_set(False)
-	
-# 	for c in save_selection:
-# 		c.select_set(True)
-
-# 	bpy.context.view_layer.objects.active = save_active
-
-# class ApplyOutline(bpy.types.Operator):
-	# """Apply (only) Anime Outline Modifier"""
-	# bl_idname = "animeoutline.apply_outline"
-	# bl_label = "Apply"
-
-	# def execute(self, context):
-	# 	for obj in context.selected_objects:
-	# 		if obj.type == 'MESH':
-	# 			# Mesh DOESN'T HAVE Shapekeys ------------
-	# 			if obj.data.shape_keys != None:
-	# 				Setup(obj)
-	# 				Copy(obj)
-	# 				Merge()
-	# 				Clean()
-
-	# 			# Mesh HAVE Shapekeys --------------------
-	# 			else:
-	# 				for mod in obj.modifiers:
-	# 					if mod.type == "NODES" and mod.node_group == bpy.data.node_groups['Anime Outline']:
-	# 						# # Disable Instance Mode
-	# 						# mod["Socket_94"] = False
-							
-	# 						# Apply
-	# 						bpy.ops.object.modifier_apply(modifier=mod.name)
-		
-	# 	return{'FINISHED'}

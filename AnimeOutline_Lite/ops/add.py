@@ -12,12 +12,11 @@
 # You should have received a copy of the GNU General Public License along with this program; if not, see https://www.gnu.org/licenses.
 
 import bpy, addon_utils, math
-from .. import mode, __init__
-from . import ui, misc, mods
+from .. import LITE
+from . import ui, misc
 from pathlib import Path
 
-# Import Only Missing Assets
-def ImportAssets():
+def ImportMissingAssets():
 	# Check Lite Lock (prevent accidental importation of others node groups inside lite files)
 	if bpy.context.scene.animeoutline.lite_lock:
 		print("[Anime Outline] Lite Version Locked !")
@@ -30,13 +29,13 @@ def ImportAssets():
 			file = Path(mod.__file__).parent / "misc"
 			version = bpy.app.version
 			version_tag = " 5.3"
-			lite_tag = " (Lite)" if mode.lite else ""
+			lite_tag = " (Lite)" if LITE else ""
 
 			if (3, 6, 23) <= version < (4, 2, 19): version_tag = " 3.6"
 			elif (4, 2, 19) <= version < (4, 5, 8): version_tag = " 4.2"
 
 			file /= f"AnimeOutline{version_tag}{lite_tag}.blend"
-
+			
 	# Load Modifiers
 	NODES_NAME = []
 	with bpy.data.libraries.load(str(file), link=False) as (FROM, TO):
@@ -58,8 +57,7 @@ def ImportAssets():
 		if "Anime Outline" in node.name:
 			node.use_fake_user = True
 
-# Set the Correct Collection before adding new Outline
-def SetActiveCollection():
+def SetActiveCollection(): # Set the Correct Collection before adding new Outline
 	def FindCollectionLayer(name, layer): # Recursive Method
 		# Check Scene Collection (Root)
 		if layer.name == name: return layer
@@ -75,6 +73,38 @@ def SetActiveCollection():
 	layer = bpy.context.view_layer.layer_collection
 	bpy.context.view_layer.active_layer_collection = FindCollectionLayer(target, layer)
 
+def AddModifier(target, node_group, return_enable=False):
+	# Add
+	if node_group == "Subdivision":
+		mod = target.modifiers.new(name="Subdivision", type='SUBSURF')
+	else:
+		mod = target.modifiers.new(name=node_group.replace("Anime Outline - ", ""), type='NODES')
+		if bpy.app.version >= (4, 0, 0): mod.show_group_selector = False
+		if bpy.app.version >= (5, 2, 0): mod.show_manage_panel = False
+		mod.node_group = bpy.data.node_groups[node_group]
+
+	# Before Blender 4.2, there is no "Pin To Last"
+	if bpy.app.version < (4, 2, 0):
+		# Remove it
+		for mod in target.modifiers:
+			if mod.type == "NODES":
+				if mod.node_group.name == "Anime Outline - Render":
+					target.modifiers.remove(mod)
+		
+		# And add it back
+		mod_render = target.modifiers.new(name="Render", type='NODES')
+		mod_render.node_group = bpy.data.node_groups['Anime Outline - Render']
+		mod_render.show_expanded = False
+	
+	# Translate
+	try:
+		mod.name = langs.langs[bpy.app.translations.locale]['Operator', mod.name]
+		mod_render.name = langs.langs[bpy.app.translations.locale]['Operator', mod_render.name]
+	except: pass
+	
+	# Return
+	if return_enable:
+		return mod
 
 class AddOutline(bpy.types.Operator):
 	"""Add"""
@@ -83,7 +113,7 @@ class AddOutline(bpy.types.Operator):
 
 	def execute(self, context):
 		# Import Modifiers if not done already
-		ImportAssets()
+		ImportMissingAssets()
 
 		for child in context.selected_objects:
 			# Cancel if it's an outline
@@ -115,7 +145,7 @@ class AddOutline(bpy.types.Operator):
 				OBJ.data.animeoutline.state = 'OUTLINE'
 
 				# Modifier - Base
-				mod_base = mods.AddModifier(OBJ, "Anime Outline - Base", return_enable=True)
+				mod_base = AddModifier(OBJ, "Anime Outline - Base", return_enable=True)
 				if bpy.app.version >= (4, 0, 0): mod_base.show_group_selector = False
 				if bpy.app.version >= (5, 2, 0): mod_base.show_manage_panel = False
 
@@ -126,7 +156,7 @@ class AddOutline(bpy.types.Operator):
 				# Get Thickness
 				thickness = 0
 				if context.scene.animeoutline.default_thickness_mode == 'PERCENT':
-					average_dimension = (parent.dimensions.x + parent.dimensions.y + parent.dimensions.z) / 3
+					average_dimension = (parent.dimensions.x + parent.dimensions.y + parent.dimensions.z) * 0.33
 					thickness = math.ceil((average_dimension * context.scene.animeoutline.default_thickness_percent * 0.01) * 1000) * 0.001
 				else:
 					thickness = context.scene.animeoutline.default_thickness_length
@@ -150,7 +180,7 @@ class AddOutline(bpy.types.Operator):
 				mod_base.node_group.interface_update(context)
 
 				# Modifier - Render
-				mod_render = mods.AddModifier(OBJ, "Anime Outline - Render", return_enable=True)
+				mod_render = AddModifier(OBJ, "Anime Outline - Render", return_enable=True)
 				if bpy.app.version >= (4, 0, 0): mod_render.show_expanded = False
 				if bpy.app.version >= (4, 0, 0): mod_render.show_group_selector = False
 				if bpy.app.version >= (5, 2, 0): mod_render.show_manage_panel = False
@@ -160,6 +190,9 @@ class AddOutline(bpy.types.Operator):
 				bpy.ops.object.modifier_set_active(modifier=OBJ.modifiers[0].name)
 				bpy.ops.animeoutline.select(target=OBJ.name)
 
+		# Check Total + Outline Names
+		misc.CheckTotal()
+		misc.CheckName()
 		return{'FINISHED'}
 
 class DeleteOutline(bpy.types.Operator):
@@ -208,33 +241,9 @@ class DeleteOutline(bpy.types.Operator):
 		
 		# Select back current object
 		bpy.context.view_layer.objects.active = parent
-		
-		return{'FINISHED'}
 
-class DuplicateOutline(bpy.types.Operator): # Not used
-	"""Duplicate"""
-	bl_idname = "animeoutline.duplicate_outline"
-	bl_label = ""
-	target: bpy.props.StringProperty(default="")
-	parent: bpy.props.StringProperty(default="")
-
-	def execute(self, context):
-		# Duplicate Object
-		obj = bpy.data.objects.get(self.target)
-		duplicate = obj.copy()
-		duplicate.data = obj.data.copy()
-		bpy.context.collection.objects.link(duplicate)
-
-		# Parent
-		duplicate.parent = bpy.data.objects.get(self.parent)
-
-		# Rename
-		index = len(active.data.animeoutline.items)
-		name = f"{active.name} - Outline {index + 1}"
-		duplicate.name = name
-
-		# Refresh
-		ui.RefreshOutlineList()
+		# Total
+		misc.CheckTotal()
 		
 		return{'FINISHED'}
 
@@ -245,11 +254,15 @@ class HideOutline(bpy.types.Operator):
 	target: bpy.props.StringProperty(default="")
 
 	def execute(self, context):
+		# Get Target
 		obj = bpy.data.objects.get(self.target)
 
+		# Hide/Show
+		result = not obj.data.animeoutline.hide
+		obj.data.animeoutline.hide = result
 		for mod in obj.modifiers:
-			mod.show_viewport = not mod.show_viewport
-			mod.show_render = not mod.show_render
+			mod.show_viewport = result
+			mod.show_render = result
 		
 		return{'FINISHED'}
 
@@ -279,42 +292,58 @@ class RenameOutline(bpy.types.Operator):
 		obj.name = self.prev_name + " - " + self.new_name
 		return {'FINISHED'}
 
-class UpdateNodeGroups(bpy.types.Operator):
-	"""Update"""
-	bl_idname = "animeoutline.update_node_groups"
+class FixOutline(bpy.types.Operator):
+	"""Fix"""
+	bl_idname = "animeoutline.fix_outline"
 	bl_label = ""
+	target: bpy.props.StringProperty(default="")
 
 	def execute(self, context):
-		# Check Lite Lock (prevent accidental importation of others node groups inside lite files)
-		if bpy.context.scene.animeoutline.lite_lock:
-			print("[Anime Outline] Lite Version Locked !")
-			return None
-		
-		# Remove Node Groups
-		for node_group in bpy.data.node_groups:
-			if "Anime Outline" in node_group.name:
-				bpy.data.node_groups.remove(node_group)
-		
-		# Import Back
-		ImportAssets()
+		# Reference
+		obj = bpy.data.objects.get(self.target)
 
-		return {'FINISHED'}
+		# Check if Node Groups are imported
+		ImportMissingAssets()
+
+		# Check BASE
+		if not any(modifier.type == 'NODES' and modifier.node_group.name == 'Anime Outline - Base' for modifier in obj.modifiers):
+			# Modifier - Base
+			mod_base = AddModifier(obj, "Anime Outline - Base", return_enable=True)
+			if bpy.app.version >= (4, 0, 0): mod_base.show_group_selector = False
+			if bpy.app.version >= (5, 2, 0): mod_base.show_manage_panel = False
+
+			# Modifier - Move
+			bpy.ops.object.modifier_move_to_index(modifier="Base", index=0)
+
+			# Modifier - Reference
+			misc.SetSocket(mod_base, 15, obj.parent)
+
+			# Modifier - Thickness
+			misc.SetSocket(mod_base, 6, context.scene.animeoutline.default_thickness_length)
+			
+			# Modifier - Material
+			misc.SetSocket(mod_base, 17, bpy.data.materials['.AnimeOutline - Unlit'])
+			misc.SetSocket(mod_base, 10, (0.0, 0.0, 0.0, 1.0))
+			mod_base.node_group.interface_update(context)
+		
+		# Check RENDER
+		if not any(modifier.type == 'NODES' and modifier.node_group.name == 'Anime Outline - Render' for modifier in obj.modifiers):
+			mod_render = AddModifier(obj, "Anime Outline - Render", return_enable=True)
+			bpy.ops.object.modifier_move_to_index(modifier="Render", index=len(obj.modifiers) - 1)
+			if bpy.app.version >= (4, 0, 0): mod_render.show_expanded = False
+			if bpy.app.version >= (4, 0, 0): mod_render.show_group_selector = False
+			if bpy.app.version >= (5, 2, 0): mod_render.show_manage_panel = False
+			if bpy.app.version >= (4, 2, 0): mod_render.use_pin_to_last = True
+
+		return{'FINISHED'}
 
 # REGISTER ----------------------------------------------------------------------------------------
+classes = [AddOutline, DeleteOutline, HideOutline, RenameOutline, FixOutline]
+
 def register():
-	# Classes
-	bpy.utils.register_class(AddOutline)
-	bpy.utils.register_class(DeleteOutline)
-	# bpy.utils.register_class(DuplicateOutline) # Not used
-	bpy.utils.register_class(HideOutline)
-	bpy.utils.register_class(RenameOutline)
-	bpy.utils.register_class(UpdateNodeGroups)
+	for cls in classes:
+		bpy.utils.register_class(cls)
 
 def unregister():
-	# Classes
-	bpy.utils.unregister_class(AddOutline)
-	bpy.utils.unregister_class(DeleteOutline)
-	# bpy.utils.unregister_class(DuplicateOutline) # Not used
-	bpy.utils.unregister_class(HideOutline)
-	bpy.utils.unregister_class(RenameOutline)
-	bpy.utils.unregister_class(UpdateNodeGroups)
+	for cls in classes:
+		bpy.utils.unregister_class(cls)

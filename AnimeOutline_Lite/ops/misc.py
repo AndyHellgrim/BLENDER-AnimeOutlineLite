@@ -14,7 +14,6 @@
 import bpy
 from . import add
 
-# COMMON --------------------------------------------------------------------
 class Select(bpy.types.Operator):
 	"""Select"""
 	bl_idname = "animeoutline.select"
@@ -34,45 +33,13 @@ class Select(bpy.types.Operator):
 			for i in range(len(screen.areas)):
 				if screen.areas[i].type == 'PROPERTIES':
 					screen.areas[i].spaces[0].context = 'MODIFIER'
-		
+
+		# Checks
+		CheckTotal()
+		CheckName()
+
 		return{'FINISHED'}
 
-class Empty(bpy.types.Operator):
-	"""..."""
-	bl_idname = "animeoutline.empty"
-	bl_label = ""
-
-	def execute(self, context):
-		print("...")
-		return{'FINISHED'}
-
-def ConvertID(id):
-	if id == 15: return 2 # Reference
-	if id == 17: return 3 # Material
-	if id == 10: return 4 # Color
-	if id == 6: return 5  # Thickness
-
-def GetSocket(mod, id):
-	if (3, 6, 0) <= bpy.app.version < (4, 0, 0):
-		return mod[f"Input_{ConvertID(id)}"]
-	elif (4, 0, 0) <= bpy.app.version < (5, 2, 0):
-		return mod[f"Socket_{id}"]
-	else:
-		return mod.properties.inputs[f"Socket_{id}"].get("value")
-
-def SetSocket(mod, id, value):
-	if (3, 6, 0) <= bpy.app.version < (4, 0, 0):
-		mod[f"Input_{ConvertID(id)}"] = value
-	elif (4, 0, 0) <= bpy.app.version < (5, 2, 0):
-		mod[f"Socket_{id}"] = value
-	else:
-		if id == 6: mod.properties.inputs.Socket_6.value = value
-		elif id == 10: mod.properties.inputs.Socket_10.value = value
-		elif id == 15: mod.properties.inputs.Socket_15.value = value
-		elif id == 17: mod.properties.inputs.Socket_17.value = value
-		else: print(f"[Anime Outline] ERROR : Socket_{id} can't be found !")
-
-# SETTINGS ------------------------------------------------------------------
 class HideAll(bpy.types.Operator):
 	"""Show"""
 	bl_idname = "animeoutline.hide_all"
@@ -105,8 +72,8 @@ class LockAll(bpy.types.Operator):
 		for obj in bpy.data.objects:
 			if hasattr(obj.data, "animeoutline"):
 				if obj.data.animeoutline.state == "OUTLINE":
-					
 					obj.hide_select = context.scene.animeoutline.lock_all
+		
 		return{'FINISHED'}
 
 class ShowReference(bpy.types.Operator):
@@ -115,11 +82,9 @@ class ShowReference(bpy.types.Operator):
 	bl_label = ""
 
 	def execute(self, context):
-		# Toggle
 		context.scene.animeoutline.show_reference = not context.scene.animeoutline.show_reference
-
-		# Apply Toggle
 		bpy.data.node_groups["Anime Outline - Base"].interface.items_tree[2].hide_in_modifier = not context.scene.animeoutline.show_reference
+
 		return{'FINISHED'}
 
 class OpenTutorial(bpy.types.Operator):
@@ -131,59 +96,103 @@ class OpenTutorial(bpy.types.Operator):
 		bpy.ops.wm.url_open(url="https://www.youtube.com/")
 		return {'FINISHED'}
 
-# FIX -----------------------------------------------------------------------
-class FixBaseRender(bpy.types.Operator): # Not used anymore
-	"""Fix modifier stack"""
-	bl_idname = "animeoutline.fix_baserender"
+class CleanOrphans(bpy.types.Operator):
+	""" """
+	bl_idname = "animeoutline.clean_orphans"
 	bl_label = ""
-	outline: bpy.props.StringProperty(default="")
 
 	def execute(self, context):
-		outline = bpy.data.objects.get(self.outline)
+		for obj in bpy.data.objects:
+			if obj.type == 'MESH':
+				if obj.data.animeoutline.state == 'OUTLINE':
+					if obj.parent:
+						# Since obj.parent isn't "None" after parent deletion (Base modifier "save" it)
+						# I have to check if the parent is inside the scene instead
+						if obj.parent.name not in bpy.context.scene.objects:
+							bpy.data.objects.remove(obj)
 
-		# Check if Node Groups are imported
-		add.ImportAssets()
+		# Total
+		CheckTotal()
 
-		# Check Modifiers
-		if not "Base" in outline.modifiers:
-			# Modifier - Base
-			mod_base = outline.modifiers.new(name="Base", type='NODES')
-			mod_base.node_group = bpy.data.node_groups['Anime Outline - Base']
-			if bpy.app.version >= (4, 0, 0): mod_base.show_group_selector = False
-			if bpy.app.version >= (5, 2, 0): mod_base.show_manage_panel = False
+		return {'FINISHED'}
 
-			# Modifier - Reference
-			SetSocket(mod_base, 15, outline.parent)
-			
-			# Modifier - Material
-			SetSocket(mod_base, 17, bpy.data.materials['.AnimeOutline - Unlit'])
-			SetSocket(mod_base, 10, (0, 0, 0, 1))
+class FixParent(bpy.types.Operator):
+	""" """
+	bl_idname = "animeoutline.fix_parent"
+	bl_label = ""
+	target: bpy.props.StringProperty()
+
+	def execute(self, context):
+		# Get Parent
+		outline = bpy.data.objects[self.target]
+		parent = GetSocket(outline.modifiers["Base"], 15)
+
+		# Parent
+		outline.parent = parent
 		
-		if not "Render" in outline.modifiers:
-			# Modifier - Render
-			mod_render = outline.modifiers.new(name="Render", type='NODES')
-			mod_render.node_group = bpy.data.node_groups['Anime Outline - Render']
-			mod_render.show_expanded = False
-			if bpy.app.version >= (4, 0, 0): mod_render.show_group_selector = False
-			if bpy.app.version >= (5, 2, 0): mod_render.show_manage_panel = False
-			if bpy.app.version >= (4, 2, 0): mod_render.use_pin_to_last = True
-		return{'FINISHED'}
+		return {'FINISHED'}
+
+def CheckTotal():
+	total_outlines = 0
+	total_applied = 0
+
+	scene = bpy.context.scene
+	if scene.animeoutline:
+		for obj in scene.objects:
+			if obj.type == 'MESH':
+				if obj.data.animeoutline.state == 'OUTLINE':
+					total_outlines += 1
+				if obj.data.animeoutline.state == 'APPLIED':
+					total_applied += 1
+	
+	scene.animeoutline.total_outlines = total_outlines
+	scene.animeoutline.total_applied = total_applied
+
+def CheckName():
+	for obj in bpy.data.objects:
+		for child in obj.children:
+			if child.data.animeoutline.state == "OUTLINE":
+				if obj.name not in child.name:
+					split_bracket = child.name.split("]")
+					split_hyphen = split_bracket[1].split(" - ")
+					child.name = f"{split_bracket[0]}] {obj.name} - {split_hyphen[1]}"
+
+
+# MODIFIER SOCKET ----------------------------------------------------------
+def ConvertSocketID(id):
+	if id == 15: return 2 # Reference
+	if id == 17: return 3 # Material
+	if id == 10: return 4 # Color
+	if id == 6: return 5  # Thickness
+
+def GetSocket(mod, id):
+	if (3, 6, 0) <= bpy.app.version < (4, 0, 0):
+		return mod[f"Input_{ConvertSocketID(id)}"]
+	elif (4, 0, 0) <= bpy.app.version < (5, 2, 0):
+		return mod[f"Socket_{id}"]
+	else:
+		return mod.properties.inputs[f"Socket_{id}"].get("value")
+
+def SetSocket(mod, id, value):
+	if (3, 6, 0) <= bpy.app.version < (4, 0, 0):
+		mod[f"Input_{ConvertID(id)}"] = value
+	elif (4, 0, 0) <= bpy.app.version < (5, 2, 0):
+		mod[f"Socket_{id}"] = value
+	else:
+		if id == 6: mod.properties.inputs.Socket_6.value = value
+		elif id == 10: mod.properties.inputs.Socket_10.value = value
+		elif id == 15: mod.properties.inputs.Socket_15.value = value
+		elif id == 17: mod.properties.inputs.Socket_17.value = value
+		else: print(f"[Anime Outline] ERROR : Socket_{id} can't be found !")
+
 
 # REGISTER ------------------------------------------------------------------
+classes = [Select, HideAll, LockAll, ShowReference, OpenTutorial, CleanOrphans, FixParent]
+
 def register():
-	bpy.utils.register_class(Select)
-	bpy.utils.register_class(Empty)
-	bpy.utils.register_class(HideAll)
-	bpy.utils.register_class(LockAll)
-	bpy.utils.register_class(ShowReference)
-	bpy.utils.register_class(FixBaseRender)
-	bpy.utils.register_class(OpenTutorial)
+	for cls in classes:
+		bpy.utils.register_class(cls)
 
 def unregister():
-	bpy.utils.unregister_class(Select)
-	bpy.utils.unregister_class(Empty)
-	bpy.utils.unregister_class(HideAll)
-	bpy.utils.unregister_class(LockAll)
-	bpy.utils.unregister_class(ShowReference)
-	bpy.utils.unregister_class(FixBaseRender)
-	bpy.utils.unregister_class(OpenTutorial)
+	for cls in classes:
+		bpy.utils.unregister_class(cls)
