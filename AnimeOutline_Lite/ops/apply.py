@@ -171,6 +171,16 @@ def SetShapekeys(parent, shapekey_list):
 		bpy.context.collection.objects.unlink(shapekey)
 		bpy.data.meshes.remove(shapekey.data)
 
+def CheckState(target):
+	have_outlines = False
+
+	for child in target.children:
+		if child.type == 'MESH' and child.data.animeoutline.state == 'OUTLINE':
+			have_outlines = True
+
+	if not have_outlines:
+		target.data.animeoutline.state = 'NONE'
+
 class Apply(bpy.types.Operator):
 	"""Apply"""
 	bl_idname = "animeoutline.apply"
@@ -185,6 +195,8 @@ class Apply(bpy.types.Operator):
 
 		# Apply
 		for parent in context.selected_objects:
+			CheckState(parent) # Check if it's a duplicated REF, if yes, set to NONE
+
 			if parent.data.animeoutline.state == 'REF':
 				# Get Shapekeys
 				if parent.data.shape_keys:
@@ -200,6 +212,7 @@ class Apply(bpy.types.Operator):
 				# Clean Attributes
 				parent.data.attributes.remove(parent.data.attributes["AnimeOutlineNormal"])
 				parent.data.attributes.remove(parent.data.attributes["AnimeOutlineColorBase"])
+				parent.data.attributes.remove(parent.data.attributes["AnimeOutlineFlip"])
 
 				# Set State
 				parent.data.animeoutline.state = "APPLIED"
@@ -218,7 +231,6 @@ class Restore(bpy.types.Operator):
 		for parent in context.selected_objects:
 			if parent.data.animeoutline.state == 'APPLIED':
 				# Check if it's duplicated "applied" mesh, if yes, it convert it to a regular mesh
-				print(f"Parent: {parent.name}   -    Stored: {parent.animeoutline[0]["Parent"]}")
 				if parent.animeoutline[0]["Parent"] != parent.name:
 					# Clear
 					parent.data.animeoutline.state = 'NONE'
@@ -242,10 +254,19 @@ class Restore(bpy.types.Operator):
 							bmesh.update_edit_mesh(parent.data)
 					bpy.ops.object.mode_set(mode='OBJECT') # Object Mode
 
-					# Link Outline(s)
+					# Link Outline(s) and Append Materials
+					mat_list = []
 					for i in range(parent.animeoutline[0].max):
 						context.collection.objects.link(parent.animeoutline[0][str(i)])
 						bpy.data.objects[parent.animeoutline[0][str(i)].name].parent = parent
+						mat_list.append(misc.GetSocket(parent.animeoutline[0][str(i)].modifiers['Base'], 17))
+
+					# Clean Outline Material(s)
+					for i in reversed(range(len(parent.data.materials))):
+						for mat in mat_list:
+							if parent.data.materials[i] and parent.data.materials[i] == mat:
+								context.active_object.active_material_index = i
+								bpy.ops.object.material_slot_remove()
 
 					# Clear
 					parent.animeoutline.clear()

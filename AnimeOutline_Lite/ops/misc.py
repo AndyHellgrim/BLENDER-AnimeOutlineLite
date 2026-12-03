@@ -83,7 +83,11 @@ class ShowReference(bpy.types.Operator):
 
 	def execute(self, context):
 		context.scene.animeoutline.show_reference = not context.scene.animeoutline.show_reference
-		bpy.data.node_groups["Anime Outline - Base"].interface.items_tree[2].hide_in_modifier = not context.scene.animeoutline.show_reference
+
+		if (3, 6, 0) <= bpy.app.version < (4, 0, 0):
+			bpy.data.node_groups["Anime Outline - Base"].inputs[1].hide_in_modifier = not context.scene.animeoutline.show_reference
+		else:
+			bpy.data.node_groups["Anime Outline - Base"].interface.items_tree[2].hide_in_modifier = not context.scene.animeoutline.show_reference
 
 		return{'FINISHED'}
 
@@ -175,7 +179,7 @@ def GetSocket(mod, id):
 
 def SetSocket(mod, id, value):
 	if (3, 6, 0) <= bpy.app.version < (4, 0, 0):
-		mod[f"Input_{ConvertID(id)}"] = value
+		mod[f"Input_{ConvertSocketID(id)}"] = value
 	elif (4, 0, 0) <= bpy.app.version < (5, 2, 0):
 		mod[f"Socket_{id}"] = value
 	else:

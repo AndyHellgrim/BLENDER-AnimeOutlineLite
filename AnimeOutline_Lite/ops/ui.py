@@ -97,7 +97,7 @@ class ANIMEOUTLINE_PT_main(bpy.types.Panel):
 		# Check Parent
 		active = context.active_object
 		parent_issue = None
-		if active and active.data.animeoutline.state == 'OUTLINE':
+		if active and active.type == 'MESH' and active.data.animeoutline.state == 'OUTLINE':
 			if active.parent:
 				if active.parent.name not in bpy.context.scene.objects:
 					parent_issue = 'DELETED'
@@ -168,7 +168,7 @@ def DisplayOutlines(layout, context):
 	# Display reference button and set target
 	operator_base = NAME.operator(misc.Select.bl_idname, text=parent.name, icon=ref_icon, emboss=False)
 	operator_base.target = parent.name
-	operator_base.panel = True
+	operator_base.panel = False
 	
 	# Display apply/restore button
 	APPLY = PARENT.row()
@@ -211,6 +211,7 @@ def DisplayOutlines(layout, context):
 				if nameoutline == "": nameoutline = " "
 				op_outline = LINE.operator(misc.Select.bl_idname, text=nameoutline, icon="TRIA_RIGHT" if context.active_object.name == nameoutlinefull else "BLANK1")
 				op_outline.target = nameoutlinefull
+				op_outline.panel = True
 
 				# Rename
 				op_rename = LINE.operator(add.RenameOutline.bl_idname, text="", icon="GREASEPENCIL")
