@@ -17,9 +17,7 @@ from . import langs, misc
 class AnimeOutlineData(bpy.types.PropertyGroup):
 	bl_idname = "ANIMEOUTLINE_PG_data"
 	bl_label = ""
-	# applied: bpy.props.BoolProperty(default=False)
 	max: bpy.props.IntProperty(name="Max", default=0)
-	# outline = None
 
 
 def GetShapekeys(parent):
@@ -100,6 +98,7 @@ def ApplyAndStore(parent, self):
 	parent.animeoutline.clear()
 	stored = parent.animeoutline.add()
 	stored.name = "Outlines"
+	stored["Parent"] = parent.name
 	report = False
 	duplicate_list = []
 
@@ -108,34 +107,39 @@ def ApplyAndStore(parent, self):
 		obj.select_set(False)
 
 	for child in parent.children:
-		# Store, Fake User & Unparent
-		stored[str(stored.max)] = child
-		stored.max += 1
-		child.use_fake_user = True
-		child.parent = None
+		if child.data.animeoutline.state == 'OUTLINE':
+			# Store, Fake User & Unparent
+			stored[str(stored.max)] = child
+			stored.max += 1
+			child.use_fake_user = True
+			child.parent = None
 
-		# Duplicate (Object/Data for independant copy)
-		duplicate = child.copy()
-		duplicate.data = child.data.copy()
-		# mesh_name = duplicate.data.name
-		duplicate.name = duplicate.data.name = f"DUPLICATE - {child.name}"
-		duplicate.hide_select = False
-		duplicate_list.append(duplicate.name)
+			# Duplicate (Object/Data for independant copy)
+			duplicate = child.copy()
+			duplicate.data = child.data.copy()
+			# mesh_name = duplicate.data.name
+			duplicate.name = duplicate.data.name = f"DUPLICATE - {child.name}"
+			duplicate.hide_select = False
+			duplicate_list.append(duplicate.name)
 
-		# Remove Original and Add Duplicate
-		bpy.context.scene.collection.objects.unlink(child)
-		bpy.context.scene.collection.objects.link(duplicate)
+			# Remove Original and Add Duplicate
+			bpy.context.scene.collection.objects.unlink(child)
+			bpy.context.scene.collection.objects.link(duplicate)
 
-		# Apply Duplicate's Modifiers
-		for mod in duplicate.modifiers:
-			 # Warning
-			if mod.type != 'SUBSURF':
-				if any(s in mod.node_group.name for s in ["Noise", "Camera", "Depth", "Strokes"]):
-					report = True
+			# Avoid Hidden Outline to be applied
+			if duplicate.data.animeoutline.show == False:
+				duplicate.modifiers.clear()
 
-			# Apply
-			bpy.context.view_layer.objects.active = duplicate # Avoid Context Error
-			bpy.ops.object.modifier_apply(modifier=mod.name)
+			# Apply Duplicate's Modifiers
+			for mod in duplicate.modifiers:
+				# Warning
+				if mod.type != 'SUBSURF':
+					if any(s in mod.node_group.name for s in ["Noise", "Camera", "Depth", "Strokes"]):
+						report = True
+
+				# Apply
+				bpy.context.view_layer.objects.active = duplicate # Avoid Context Error
+				bpy.ops.object.modifier_apply(modifier=mod.name)
 
 	# Merge
 	parent.select_set(True)
@@ -213,29 +217,41 @@ class Restore(bpy.types.Operator):
 	def execute(self, context):
 		for parent in context.selected_objects:
 			if parent.data.animeoutline.state == 'APPLIED':
-				# Remove Outline(s) from Parent Mesh
-				bpy.ops.object.mode_set(mode='EDIT') # Edit Mode
-				if parent and parent.type == 'MESH':
-					# Get active BMesh from Edit Mode
-					bm = bmesh.from_edit_mesh(parent.data)
-					layer = bm.verts.layers.int.get("AnimeOutlineRestore")
-					
-					if layer != None:
-						verts_to_delete = [v for v in bm.verts if v[layer] != 0]
-						bmesh.ops.delete(bm, geom=verts_to_delete, context='VERTS')
-						bmesh.update_edit_mesh(parent.data)
-				bpy.ops.object.mode_set(mode='OBJECT') # Object Mode
+				# Check if it's duplicated "applied" mesh, if yes, it convert it to a regular mesh
+				print(f"Parent: {parent.name}   -    Stored: {parent.animeoutline[0]["Parent"]}")
+				if parent.animeoutline[0]["Parent"] != parent.name:
+					# Clear
+					parent.data.animeoutline.state = 'NONE'
+					parent.animeoutline.clear()
 
-				# Link Outline(s)
-				for i in range(parent.animeoutline[0].max):
-					context.collection.objects.link(parent.animeoutline[0][str(i)])
-					bpy.data.objects[parent.animeoutline[0][str(i)].name].parent = parent
+					# Report
+					self.report({"WARNING"}, f"'{parent.name}' can't be restored because it's a duplicate of another applied object.")
+				
 
-				# Clear
-				parent.animeoutline.clear()
+				else:
+					# Remove Outline(s) from Parent Mesh
+					bpy.ops.object.mode_set(mode='EDIT') # Edit Mode
+					if parent and parent.type == 'MESH':
+						# Get active BMesh from Edit Mode
+						bm = bmesh.from_edit_mesh(parent.data)
+						layer = bm.verts.layers.int.get("AnimeOutlineRestore")
+						
+						if layer != None:
+							verts_to_delete = [v for v in bm.verts if v[layer] != 0]
+							bmesh.ops.delete(bm, geom=verts_to_delete, context='VERTS')
+							bmesh.update_edit_mesh(parent.data)
+					bpy.ops.object.mode_set(mode='OBJECT') # Object Mode
 
-				# Set State
-				parent.data.animeoutline.state = "REF"
+					# Link Outline(s)
+					for i in range(parent.animeoutline[0].max):
+						context.collection.objects.link(parent.animeoutline[0][str(i)])
+						bpy.data.objects[parent.animeoutline[0][str(i)].name].parent = parent
+
+					# Clear
+					parent.animeoutline.clear()
+
+					# Set State
+					parent.data.animeoutline.state = "REF"
 
 		return {'FINISHED'}
 

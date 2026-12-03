@@ -187,6 +187,7 @@ def DisplayOutlines(layout, context):
 	COLUMN.separator()
 	OUTLINES = COLUMN.column(align=True)
 
+	# NOT APPLIED
 	if parent.data.animeoutline.state == 'REF':
 		for i in range(len(parent.children)):
 			if parent.children[i].data.animeoutline.state == 'OUTLINE':
@@ -222,6 +223,7 @@ def DisplayOutlines(layout, context):
 				# Delete Button
 				op_delete = LINE.operator(add.DeleteOutline.bl_idname, text="", icon="X")
 				op_delete.target = parent.children[i].name
+	# APPLIED
 	elif parent.data.animeoutline.state == 'APPLIED':
 		for i in range(parent.animeoutline[0].max):
 			namesplit = parent.animeoutline[0][str(i)].name.split(" - ")

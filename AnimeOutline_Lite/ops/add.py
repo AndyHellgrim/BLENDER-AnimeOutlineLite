@@ -258,8 +258,8 @@ class HideOutline(bpy.types.Operator):
 		obj = bpy.data.objects.get(self.target)
 
 		# Hide/Show
-		result = not obj.data.animeoutline.hide
-		obj.data.animeoutline.hide = result
+		result = not obj.data.animeoutline.show
+		obj.data.animeoutline.show = result
 		for mod in obj.modifiers:
 			mod.show_viewport = result
 			mod.show_render = result
