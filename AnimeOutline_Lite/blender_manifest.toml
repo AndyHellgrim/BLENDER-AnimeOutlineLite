@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "anime_outline_lite"
-version = "2.0.0"
+version = "2.0.1"
 name = "Anime Outline (Lite)"
 tagline = "Effortless real-time outline method (Inverted Hull)"
 maintainer = "Andy Hellgrim <andyhellgrim@outlook.com>"

@@ -123,8 +123,9 @@ def ApplyAndStore(parent, self):
 			duplicate_list.append(duplicate.name)
 
 			# Remove Original and Add Duplicate
-			bpy.context.scene.collection.objects.unlink(child)
-			bpy.context.scene.collection.objects.link(duplicate)
+			for collection in list(child.users_collection):
+				collection.objects.unlink(child)
+				collection.objects.link(duplicate)
 
 			# Avoid Hidden Outline to be applied
 			if duplicate.data.animeoutline.show == False:
@@ -185,6 +186,7 @@ class Apply(bpy.types.Operator):
 	"""Apply"""
 	bl_idname = "animeoutline.apply"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 	
 	def execute(self, context):
 		# Clean Selection
@@ -226,6 +228,7 @@ class Restore(bpy.types.Operator):
 	"""Restore"""
 	bl_idname = "animeoutline.restore"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 
 	def execute(self, context):
 		for parent in context.selected_objects:
@@ -252,21 +255,32 @@ class Restore(bpy.types.Operator):
 							verts_to_delete = [v for v in bm.verts if v[layer] != 0]
 							bmesh.ops.delete(bm, geom=verts_to_delete, context='VERTS')
 							bmesh.update_edit_mesh(parent.data)
+						else:
+							self.report({'WARNING'}, "'AnimeOutlineRestore' attribute is missing. Restore incomplete.")
 					bpy.ops.object.mode_set(mode='OBJECT') # Object Mode
 
 					# Link Outline(s) and Append Materials
 					mat_list = []
 					for i in range(parent.animeoutline[0].max):
-						context.collection.objects.link(parent.animeoutline[0][str(i)])
-						bpy.data.objects[parent.animeoutline[0][str(i)].name].parent = parent
-						mat_list.append(misc.GetSocket(parent.animeoutline[0][str(i)].modifiers['Base'], 17))
+						# Link Stored Outline in the collection
+						for collection in list(parent.users_collection):
+							collection.objects.link(parent.animeoutline[0][str(i)])
 
-					# Clean Outline Material(s)
-					for i in reversed(range(len(parent.data.materials))):
-						for mat in mat_list:
-							if parent.data.materials[i] and parent.data.materials[i] == mat:
-								context.active_object.active_material_index = i
-								bpy.ops.object.material_slot_remove()
+						# Parent it
+						bpy.data.objects[parent.animeoutline[0][str(i)].name].parent = parent
+
+						# # Append material in a list for cleaning while we are here :)
+						# mat = misc.GetSocket(parent.animeoutline[0][str(i)].modifiers['Base'], 17)
+						# if mat not in mat_list:
+						# 	mat_list.append(mat)
+
+					####### WIP - I have to study better how material management works and find the best way
+					# # Clean Outline Material(s)
+					# for i in range(len(parent.data.materials) - 1):
+					# 	for mat in mat_list:
+					# 		if parent.data.materials[i] and parent.data.materials[i] == mat:
+					# 			context.active_object.active_material_index = i
+					# 			bpy.ops.object.material_slot_remove()
 
 					# Clear
 					parent.animeoutline.clear()
@@ -287,7 +301,7 @@ def register():
 	bpy.types.Object.animeoutline = bpy.props.CollectionProperty(name="Anime Outline (Applied)", type=AnimeOutlineData)
 
 def unregister():
-	for cls in classes:
+	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
 
 	# Properties

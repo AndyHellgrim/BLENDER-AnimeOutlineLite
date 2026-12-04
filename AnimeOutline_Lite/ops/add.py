@@ -24,8 +24,11 @@ def ImportMissingAssets():
 
 	# Get Blend File
 	file = "No Path"
+	mod_name = "Anime Outline"
+	if LITE: mod_name = "Anime Outline (Lite)"
+
 	for mod in addon_utils.modules():
-		if "Anime Outline" in mod.bl_info['name']:
+		if mod.bl_info['name'] == mod_name:
 			file = Path(mod.__file__).parent / "misc"
 			version = bpy.app.version
 			version_tag = " 5.3"
@@ -35,7 +38,7 @@ def ImportMissingAssets():
 			elif (4, 2, 19) <= version < (4, 5, 8): version_tag = " 4.2"
 
 			file /= f"AnimeOutline{version_tag}{lite_tag}.blend"
-			
+
 	# Load Modifiers
 	NODES_NAME = []
 	with bpy.data.libraries.load(str(file), link=False) as (FROM, TO):
@@ -56,6 +59,11 @@ def ImportMissingAssets():
 	for node in bpy.data.node_groups:
 		if "Anime Outline" in node.name:
 			node.use_fake_user = True
+	
+	# Clean Library Link(s)
+	for lib in bpy.data.libraries:
+		if "AnimeOutline" in lib.name:
+			bpy.data.libraries.remove(lib)
 
 def SetActiveCollection(): # Set the Correct Collection before adding new Outline
 	def FindCollectionLayer(name, layer): # Recursive Method
@@ -110,6 +118,7 @@ class AddOutline(bpy.types.Operator):
 	"""Add"""
 	bl_idname = "animeoutline.add_outline"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 
 	def execute(self, context):
 		# Import Modifiers if not done already
@@ -199,6 +208,7 @@ class DeleteOutline(bpy.types.Operator):
 	"""Delete"""
 	bl_idname = "animeoutline.delete_outline"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 	target: bpy.props.StringProperty(default="")
 
 	def execute(self, context):
@@ -251,6 +261,7 @@ class HideOutline(bpy.types.Operator):
 	"""Hide"""
 	bl_idname = "animeoutline.hide_outline"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 	target: bpy.props.StringProperty(default="")
 
 	def execute(self, context):
@@ -270,6 +281,7 @@ class RenameOutline(bpy.types.Operator):
 	"""Rename"""
 	bl_idname = "animeoutline.rename_outline"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 	target: bpy.props.StringProperty(default="")
 	new_name: bpy.props.StringProperty(name="", description="Type the new name for the object", default="")
 	prev_name = ""
@@ -296,6 +308,7 @@ class FixOutline(bpy.types.Operator):
 	"""Fix"""
 	bl_idname = "animeoutline.fix_outline"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 	target: bpy.props.StringProperty(default="")
 
 	def execute(self, context):
@@ -345,5 +358,5 @@ def register():
 		bpy.utils.register_class(cls)
 
 def unregister():
-	for cls in classes:
+	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)

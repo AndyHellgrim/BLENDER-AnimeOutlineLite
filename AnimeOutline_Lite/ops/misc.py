@@ -44,6 +44,7 @@ class HideAll(bpy.types.Operator):
 	"""Show"""
 	bl_idname = "animeoutline.hide_all"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 
 	def execute(self, context):
 		# Toggle
@@ -63,6 +64,7 @@ class LockAll(bpy.types.Operator):
 	"""Lock"""
 	bl_idname = "animeoutline.lock_all"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 
 	def execute(self, context):
 		# Toggle
@@ -80,6 +82,7 @@ class ShowReference(bpy.types.Operator):
 	"""Reference"""
 	bl_idname = "animeoutline.show_reference"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 
 	def execute(self, context):
 		context.scene.animeoutline.show_reference = not context.scene.animeoutline.show_reference
@@ -104,6 +107,7 @@ class CleanOrphans(bpy.types.Operator):
 	""" """
 	bl_idname = "animeoutline.clean_orphans"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 
 	def execute(self, context):
 		for obj in bpy.data.objects:
@@ -124,6 +128,7 @@ class FixParent(bpy.types.Operator):
 	""" """
 	bl_idname = "animeoutline.fix_parent"
 	bl_label = ""
+	bl_options = {'REGISTER','UNDO'}
 	target: bpy.props.StringProperty()
 
 	def execute(self, context):
@@ -198,5 +203,5 @@ def register():
 		bpy.utils.register_class(cls)
 
 def unregister():
-	for cls in classes:
+	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)

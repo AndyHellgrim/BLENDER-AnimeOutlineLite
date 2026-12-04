@@ -15,18 +15,17 @@ bl_info = {
     "name"  :  "Anime Outline (Lite)",
 	"author" : "Andy Hellgrim",
 	"description" : "Real-Time Outline Rendering made effortless !",
-	"version" : (2, 0, 0),
+	"version" : (2, 0, 1),
 	"blender" : (3, 6, 23),
 	"location" : "View3D > Anime Outline",
 	"category" : "Mesh",
 }
 
-LITE = False
+LITE = True
 
-import bpy, importlib
-from bpy.app.handlers import persistent
-from .ops import add, apply, misc, langs, mods, ui
-if not LITE: from .ops import export, edit
+import bpy, importlib, addon_utils
+from .ops import add, apply, misc, langs, ui
+if not LITE: from .ops import edit, export, mods
 
 
 # RELOADS
@@ -35,7 +34,7 @@ if "bpy" in locals():
 		importlib.reload(mod)
 
 	if not LITE:
-		for mod in [export, edit, mods]:
+		for mod in [edit, export, mods]:
 			importlib.reload(mod)
 
 
@@ -78,14 +77,31 @@ class AnimeOutlineMesh(bpy.types.PropertyGroup): # Plugged on All Meshes
 
 
 # REGISTER --------------------------------------------------------------------------------------------------
+def message(msg):
+    bpy.context.window_manager.popup_menu(
+        lambda self, ctx: self.layout.label(text=msg, icon="ERROR"),
+        title="Anime Outline Conflict",
+    )
+
 def register():
+	# Check for potential addon conflict
+	try:
+		if LITE and "bl_ext.user_default.anime_outline" in bpy.context.preferences.addons:
+			raise RuntimeError("You already have Anime Outline. Please, remove Anime Outline (Lite)")
+		if not LITE and "bl_ext.user_default.anime_outline_lite" in bpy.context.preferences.addons:
+			raise RuntimeError("Please, remove Anime Outline (Lite) before installing Anime Outline")
+	except RuntimeError as e:
+		msg = str(e)
+		print(msg)
+		bpy.app.timers.register(lambda: (message(msg), None)[1], first_interval=0.1)
+		return
+
 	# Classes
 	bpy.utils.register_class(AnimeOutlineScene)
 	bpy.utils.register_class(AnimeOutlineMesh)
 
 	# Modules
 	ui.register_icons()
-	mods.register()
 	apply.register()
 	misc.register()
 	add.register()
@@ -93,6 +109,7 @@ def register():
 	if not LITE:
 		edit.register()
 		export.register()
+		mods.register()
 
 	# Properties
 	bpy.types.Scene.animeoutline = bpy.props.PointerProperty(name="Anime Outline", type=AnimeOutlineScene)
@@ -100,7 +117,7 @@ def register():
 
 	# Translation
 	bpy.app.translations.register(__package__, langs.langs)
-
+	
 def unregister():
 	# Classes
 	bpy.utils.unregister_class(AnimeOutlineMesh)
@@ -111,9 +128,9 @@ def unregister():
 	add.unregister()
 	misc.unregister()
 	apply.unregister()
-	mods.unregister()
 	ui.unregister_icons()
 	if not LITE:
+		mods.unregister()
 		export.unregister()
 		edit.unregister()
 

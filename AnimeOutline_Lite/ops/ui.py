@@ -12,10 +12,10 @@
 # You should have received a copy of the GNU General Public License along with this program; if not, see https://www.gnu.org/licenses.
 
 import os
-import bpy, bpy.utils.previews
+import bpy, bpy.utils.previews, addon_utils
 from . import add, apply, misc, langs
 from .. import LITE
-if not LITE: from . import export, edit, mods
+if not LITE: from . import edit, export, mods
 
 # Paths & Pictures
 from pathlib import Path
@@ -120,7 +120,9 @@ class ANIMEOUTLINE_PT_main(bpy.types.Panel):
 			LABEL.alignment = 'CENTER'
 			LABEL.label(text="No mesh selected.")
 		
+		# Number of Outlines/Applied Objects
 		DisplayTotal(self.layout, context)
+				
 
 def DisplayTriggers(layout, context):
 	MISC = layout.row(align=True)
@@ -307,5 +309,5 @@ def register():
 		bpy.utils.register_class(cls)
 
 def unregister():
-	for cls in classes:
+	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
